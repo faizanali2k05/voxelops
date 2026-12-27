@@ -124,12 +124,13 @@ remain available, but are unchecked until a checked geometry operation.
 ```rust,no_run
 use voxelops::Mask;
 use std::fs::File;
-use std::io::BufWriter;
+use std::io::{BufWriter, Write};
 
 let mask = Mask::filled([2, 2, 2], true);
 let mesh = mask.try_to_mesh().unwrap();
-let writer = BufWriter::new(File::create("surface.obj").unwrap());
-mesh.write_obj(writer).unwrap();
+let mut writer = BufWriter::new(File::create("surface.obj").unwrap());
+mesh.write_obj(&mut writer).unwrap();
+writer.flush().unwrap();
 ```
 
 The checked mesh API rejects invalid geometry or unrepresentable vertex
