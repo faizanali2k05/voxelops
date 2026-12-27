@@ -12,7 +12,10 @@ fn dimensions_cannot_overflow_or_alias() {
     assert!(VoxelGrid::<u8>::from_vec([usize::MAX, 2, 1], vec![]).is_none());
     assert!(matches!(
         VoxelGrid::try_from_vec([2, 3, 1], vec![0; 5]),
-        Err(VoxelError::LengthMismatch { expected: 6, actual: 5 })
+        Err(VoxelError::LengthMismatch {
+            expected: 6,
+            actual: 5
+        })
     ));
     assert!(matches!(
         VoxelGrid::try_filled([usize::MAX, 1, 1], 0u8),
@@ -24,7 +27,10 @@ fn dimensions_cannot_overflow_or_alias() {
     assert!(empty.is_empty());
     assert_eq!(empty.iter().count(), 0);
     assert_eq!(empty.dilate().dims(), empty.dims());
-    assert!(empty.connected_components(Connectivity::Six).components.is_empty());
+    assert!(empty
+        .connected_components(Connectivity::Six)
+        .components
+        .is_empty());
 
     let mut grid = VoxelGrid::filled([2, 2, 2], 0);
     assert!(grid.get([2, 0, 0]).is_none());
@@ -55,13 +61,10 @@ fn legacy_filled_panics_on_dimension_overflow() {
 #[test]
 fn layout_mutation_and_map_preserve_geometry() {
     struct NonClone(u32);
-    let mut grid = VoxelGrid::from_vec(
-        [2, 2, 2],
-        (0..8).map(NonClone).collect(),
-    )
-    .unwrap()
-    .with_spacing([2.0, 3.0, 4.0])
-    .with_origin([10.0, -20.0, 30.0]);
+    let mut grid = VoxelGrid::from_vec([2, 2, 2], (0..8).map(NonClone).collect())
+        .unwrap()
+        .with_spacing([2.0, 3.0, 4.0])
+        .with_origin([10.0, -20.0, 30.0]);
     let coords: Vec<_> = grid.iter().map(|(p, v)| (p, v.0)).collect();
     assert_eq!(coords[0], ([0, 0, 0], 0));
     assert_eq!(coords[3], ([1, 1, 0], 3));
@@ -95,15 +98,20 @@ fn invalid_physical_geometry_is_rejected() {
     ));
     let mut mask = mask;
     mask.spacing[0] = 0.0; // public metadata can be mutated after construction
-    assert!(matches!(mask.try_to_mesh(), Err(VoxelError::InvalidSpacing { axis: 0 })));
+    assert!(matches!(
+        mask.try_to_mesh(),
+        Err(VoxelError::InvalidSpacing { axis: 0 })
+    ));
     assert!(mask.physical_volume().is_err());
 }
 
 #[test]
 fn anisotropic_measurements_and_winding() {
     let mut mask = Mask::filled([2, 2, 2], false)
-        .try_with_spacing([2.0, 3.0, 4.0]).unwrap()
-        .try_with_origin([10.0, -8.0, 5.0]).unwrap();
+        .try_with_spacing([2.0, 3.0, 4.0])
+        .unwrap()
+        .try_with_origin([10.0, -8.0, 5.0])
+        .unwrap();
     mask[[0, 0, 0]] = true;
     assert_eq!(mask.physical_volume().unwrap(), 24.0);
     let mesh = mask.try_to_mesh().unwrap();
@@ -145,7 +153,11 @@ fn selectable_structuring_elements() {
     assert_eq!(cross.open_with(Connectivity::Six), cross.open());
     assert_eq!(cross.close_with(Connectivity::Six), cross.close());
     let full = Mask::filled([3, 3, 3], true);
-    for c in [Connectivity::Six, Connectivity::Eighteen, Connectivity::TwentySix] {
+    for c in [
+        Connectivity::Six,
+        Connectivity::Eighteen,
+        Connectivity::TwentySix,
+    ] {
         assert_eq!(full.erode_with(c).count(), 1);
         assert_eq!(full.close_with(c).count(), 1);
     }
@@ -171,12 +183,20 @@ fn component_labels_and_bounds() {
     assert_eq!(six.labels[[1, 1, 1]], 0);
     assert_eq!(six.labels.spacing, mask.spacing);
     assert_eq!(six.labels.origin, mask.origin);
-    assert_eq!(mask.connected_components(Connectivity::Eighteen).components.len(), 3);
+    assert_eq!(
+        mask.connected_components(Connectivity::Eighteen)
+            .components
+            .len(),
+        3
+    );
     let full = mask.connected_components(Connectivity::TwentySix);
     assert_eq!(full.components.len(), 2);
     assert_eq!(full.components[0].voxel_count, 4);
     assert_eq!(full.components[0].max_exclusive, [4, 3, 2]);
-    assert_eq!(full.components.iter().map(|c| c.voxel_count).sum::<usize>(), mask.count());
+    assert_eq!(
+        full.components.iter().map(|c| c.voxel_count).sum::<usize>(),
+        mask.count()
+    );
 }
 
 #[test]
@@ -188,7 +208,10 @@ fn component_labelling_is_iterative_and_handles_empty_masks() {
     assert_eq!(components.components[0].max_exclusive, [25_000, 1, 1]);
     assert!(components.labels.as_slice().iter().all(|&v| v == 1));
     let empty = Mask::filled([3, 2, 1], false);
-    assert!(empty.connected_components(Connectivity::TwentySix).components.is_empty());
+    assert!(empty
+        .connected_components(Connectivity::TwentySix)
+        .components
+        .is_empty());
     assert!(empty.try_to_mesh().unwrap().triangles.is_empty());
     assert_eq!(empty.physical_volume().unwrap(), 0.0);
 }
@@ -204,17 +227,26 @@ fn mesh_checks_public_data_and_streams_obj() {
     invalid.triangles[0][0] = u32::MAX;
     assert!(matches!(
         invalid.try_surface_area(),
-        Err(VoxelError::InvalidMeshIndex { triangle: 0, index: u32::MAX })
+        Err(VoxelError::InvalidMeshIndex {
+            triangle: 0,
+            index: u32::MAX
+        })
     ));
     assert!(invalid.to_obj().contains("f 4294967296 "));
     invalid.vertices[0][0] = f64::NAN;
-    assert!(matches!(invalid.validate(), Err(VoxelError::NonFiniteVertex { vertex: 0 })));
+    assert!(matches!(
+        invalid.validate(),
+        Err(VoxelError::NonFiniteVertex { vertex: 0 })
+    ));
 
     let overflow = Mesh {
         vertices: vec![[0.0; 3], [f64::MAX, 0.0, 0.0], [0.0, f64::MAX, 0.0]],
         triangles: vec![[0, 1, 2]],
     };
-    assert!(matches!(overflow.try_surface_area(), Err(VoxelError::NonFiniteMeasurement)));
+    assert!(matches!(
+        overflow.try_surface_area(),
+        Err(VoxelError::NonFiniteMeasurement)
+    ));
 
     struct BrokenWriter;
     impl Write for BrokenWriter {
@@ -225,7 +257,10 @@ fn mesh_checks_public_data_and_streams_obj() {
             Ok(())
         }
     }
-    assert_eq!(invalid.write_obj(BrokenWriter).unwrap_err().kind(), io::ErrorKind::BrokenPipe);
+    assert_eq!(
+        invalid.write_obj(BrokenWriter).unwrap_err().kind(),
+        io::ErrorKind::BrokenPipe
+    );
 }
 
 #[test]
