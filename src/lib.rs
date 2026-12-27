@@ -413,12 +413,32 @@ pub enum Connectivity {
 
 // Faces first (in the original mesh order), then edges, then corners.
 const NEIGHBOURS: [[isize; 3]; 26] = [
-    [-1, 0, 0], [1, 0, 0], [0, -1, 0], [0, 1, 0], [0, 0, -1], [0, 0, 1],
-    [-1, -1, 0], [-1, 1, 0], [1, -1, 0], [1, 1, 0],
-    [-1, 0, -1], [-1, 0, 1], [1, 0, -1], [1, 0, 1],
-    [0, -1, -1], [0, -1, 1], [0, 1, -1], [0, 1, 1],
-    [-1, -1, -1], [-1, -1, 1], [-1, 1, -1], [-1, 1, 1],
-    [1, -1, -1], [1, -1, 1], [1, 1, -1], [1, 1, 1],
+    [-1, 0, 0],
+    [1, 0, 0],
+    [0, -1, 0],
+    [0, 1, 0],
+    [0, 0, -1],
+    [0, 0, 1],
+    [-1, -1, 0],
+    [-1, 1, 0],
+    [1, -1, 0],
+    [1, 1, 0],
+    [-1, 0, -1],
+    [-1, 0, 1],
+    [1, 0, -1],
+    [1, 0, 1],
+    [0, -1, -1],
+    [0, -1, 1],
+    [0, 1, -1],
+    [0, 1, 1],
+    [-1, -1, -1],
+    [-1, -1, 1],
+    [-1, 1, -1],
+    [-1, 1, 1],
+    [1, -1, -1],
+    [1, -1, 1],
+    [1, 1, -1],
+    [1, 1, 1],
 ];
 
 impl Connectivity {
@@ -497,16 +517,22 @@ impl Mask {
     }
 
     fn morph(&self, dilate: bool, connectivity: Connectivity) -> Mask {
-        let data = self.iter().map(|(p, &v)| {
-            let any_neigh = |target| {
-                connectivity.offsets().iter().any(|&d| self.neighbor_is_set(p, d) == target)
-            };
-            if dilate {
-                v || any_neigh(true)
-            } else {
-                v && !any_neigh(false)
-            }
-        }).collect();
+        let data = self
+            .iter()
+            .map(|(p, &v)| {
+                let any_neigh = |target| {
+                    connectivity
+                        .offsets()
+                        .iter()
+                        .any(|&d| self.neighbor_is_set(p, d) == target)
+                };
+                if dilate {
+                    v || any_neigh(true)
+                } else {
+                    v && !any_neigh(false)
+                }
+            })
+            .collect();
         Mask {
             dims: self.dims,
             spacing: self.spacing,
@@ -651,7 +677,8 @@ impl Mask {
 
         let vertex = |lookup: &mut HashMap<[usize; 3], u32>,
                       verts: &mut Vec<[f64; 3]>,
-                      gp: [usize; 3]| -> Result<u32, VoxelError> {
+                      gp: [usize; 3]|
+         -> Result<u32, VoxelError> {
             use std::collections::hash_map::Entry;
             match lookup.entry(gp) {
                 Entry::Occupied(entry) => Ok(*entry.get()),
@@ -715,7 +742,10 @@ impl Mask {
                 }
             }
         }
-        Ok(Mesh { vertices: verts, triangles: tris })
+        Ok(Mesh {
+            vertices: verts,
+            triangles: tris,
+        })
     }
 }
 
@@ -774,7 +804,8 @@ impl Mesh {
     #[must_use]
     pub fn to_obj(&self) -> String {
         let mut buffer = Vec::new();
-        self.write_obj(&mut buffer).expect("writing to a Vec cannot fail");
+        self.write_obj(&mut buffer)
+            .expect("writing to a Vec cannot fail");
         String::from_utf8(buffer).expect("OBJ output is valid UTF-8")
     }
 
@@ -786,7 +817,8 @@ impl Mesh {
     /// non-finite area. Use [`Self::try_surface_area`] to handle these errors.
     #[must_use]
     pub fn surface_area(&self) -> f64 {
-        self.try_surface_area().expect("unable to measure mesh surface area")
+        self.try_surface_area()
+            .expect("unable to measure mesh surface area")
     }
 
     /// Computes the surface area after checking vertex data and triangle indices.
@@ -847,13 +879,15 @@ mod tests {
         assert_eq!(m.count(), 64);
         assert_eq!(m.erode().count(), 8); // 2^3
         assert_eq!(m.dilate().count(), 64 + 6 * 16); // + one 4x4 layer per face
+
         // Opening is anti-extensive (never adds voxels); with a 6-connected
         // cross element it shaves the cube's corners, so it strictly shrinks.
         let opened = m.open();
         assert!(opened.count() < m.count());
-        assert!(opened
-            .iter()
-            .all(|(p, &v)| !v || m[p]), "open() must be a subset");
+        assert!(
+            opened.iter().all(|(p, &v)| !v || m[p]),
+            "open() must be a subset"
+        );
         // Closing a solid cube is identity (nothing to fill).
         assert_eq!(m.close(), m);
     }
