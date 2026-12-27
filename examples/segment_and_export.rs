@@ -15,8 +15,7 @@ use voxelops::{Connectivity, VoxelGrid};
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     // A 48^3 volume standing in for a scan, with 0.5 mm isotropic voxels.
     let dims = [48, 48, 48];
-    let mut volume = VoxelGrid::try_filled(dims, 0.0f32)?
-        .try_with_spacing([0.5, 0.5, 0.5])?;
+    let mut volume = VoxelGrid::try_filled(dims, 0.0f32)?.try_with_spacing([0.5, 0.5, 0.5])?;
 
     // Paint a soft-edged sphere: intensity falls off with distance from centre.
     let centre = [23.5, 23.5, 23.5];
@@ -43,7 +42,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Extract the boundary surface in physical (millimetre) coordinates.
     let components = cleaned.connected_components(Connectivity::Six);
-    println!("{} connected foreground components", components.components.len());
+    println!(
+        "{} connected foreground components",
+        components.components.len()
+    );
     println!("{:.2} mm^3 foreground volume", cleaned.physical_volume()?);
     let mesh = cleaned.try_to_mesh()?;
     println!(
