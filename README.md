@@ -2,6 +2,7 @@
 
 [![Crates.io](https://img.shields.io/crates/v/voxelops.svg)](https://crates.io/crates/voxelops)
 [![Documentation](https://docs.rs/voxelops/badge.svg)](https://docs.rs/voxelops)
+[![CI](https://github.com/faizanali2k05/voxelops/actions/workflows/ci.yml/badge.svg)](https://github.com/faizanali2k05/voxelops/actions/workflows/ci.yml)
 [![License](https://img.shields.io/crates/l/voxelops.svg)](#license)
 
 Processing of dense 3D voxel grids for **scientific and medical data** — MRI/CT
@@ -15,11 +16,17 @@ Zero dependencies, `#![forbid(unsafe_code)]`, MSRV 1.75.
   metadata, so results stay in real-world units (mm, µm, …).
 - **Thresholding** — segment a volume into a binary `Mask` with `threshold`.
 - **Binary morphology** — `erode`, `dilate`, `open`, and `close` on masks using
-  a 6-connected (face-adjacent) structuring element.
+  a 6-connected (face-adjacent) structuring element by default; choose 18- or
+  26-connectivity with the `_with` methods.
+- **Connected components** — deterministic labels, foreground counts and bounding boxes.
+- **Checked construction** — dimensions, allocation and physical geometry validation.
+- **Mutable grid access** — `get_mut`, `as_mut_slice`, `into_vec` and `map`.
 - **Surface extraction** — `to_mesh` emits an indexed triangle mesh of the
   boundary surface with interior faces culled, deduplicated vertices, and
-  outward-facing winding; export to Wavefront OBJ with `to_obj`.
-- **Measurement** — `Mesh::surface_area` in physical units.
+  outward-facing winding; export to Wavefront OBJ with `to_obj` or stream to a
+  writer with `write_obj`.
+- **Measurement** — `Mesh::try_surface_area` and `Mask::physical_volume` in
+  physical units.
 
 ## Installation
 
@@ -31,7 +38,7 @@ Or add it to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-voxelops = "0.1"
+voxelops = "0.1.1"
 ```
 
 ## Quick start
@@ -73,8 +80,62 @@ let mut mask = VoxelGrid::filled([64, 64, 40], false)
     .with_origin([-16.0, -16.0, 0.0]);
 
 mask[[10, 10, 10]] = true;
-let area_mm2 = mask.to_mesh().surface_area();
+let area_mm2 = mask.try_to_mesh().unwrap().try_surface_area().unwrap();
+let volume_mm3 = mask.physical_volume().unwrap();
 ```
+
+## Checked construction and connected components
+
+```rust
+use voxelops::{Connectivity, Mask};
+
+let mut mask = Mask::try_filled([5, 5, 5], false)
+    .unwrap()
+    .try_with_spacing([0.5, 0.5, 1.0])
+    .unwrap();
+
+mask[[1, 1, 1]] = true;
+mask[[2, 2, 2]] = true;
+
+let face_connected = mask.connected_components(Connectivity::Six);
+assert_eq!(face_connected.components.len(), 2);
+
+let corner_connected = mask.connected_components(Connectivity::TwentySix);
+assert_eq!(corner_connected.components.len(), 1);
+assert_eq!(corner_connected.components[0].voxel_count, 2);
+assert_eq!(corner_connected.components[0].min, [1, 1, 1]);
+assert_eq!(corner_connected.components[0].max_exclusive, [3, 3, 3]);
+
+let expanded = mask.dilate_with(Connectivity::Eighteen);
+assert!(expanded.count() > mask.count());
+```
+
+Labels use zero for background and positive integers in x-fastest seed order.
+Bounds are inclusive at the minimum and exclusive at the maximum.
+
+`try_filled` and `try_from_vec` report invalid dimensions and reservation
+errors rather than allowing a dimension product to overflow. Use
+`try_with_spacing`, `try_with_origin`, and `validate_geometry` for finite
+positive spacing and finite physical endpoints. The original builder methods
+remain available, but are unchecked until a checked geometry operation.
+
+## Streaming mesh export
+
+```rust,no_run
+use voxelops::Mask;
+use std::fs::File;
+use std::io::{BufWriter, Write};
+
+let mask = Mask::filled([2, 2, 2], true);
+let mesh = mask.try_to_mesh().unwrap();
+let mut writer = BufWriter::new(File::create("surface.obj").unwrap());
+mesh.write_obj(&mut writer).unwrap();
+writer.flush().unwrap();
+```
+
+The checked mesh API rejects invalid geometry or unrepresentable vertex
+indices. For meshes constructed directly using public fields, `Mesh::validate`
+checks vertex coordinates and triangle references before measurement/export.
 
 ## Examples
 
@@ -89,17 +150,34 @@ cargo run --example segment_and_export
 
 - Voxel data is stored **x-fastest** (row-major over `[z][y][x]`); `as_slice`
   exposes it in that order for zero-copy interop with existing readers.
-- Indexing uses `grid[[x, y, z]]`. Use `get` for a bounds-checked `Option<&T>`.
+- Indexing uses `grid[[x, y, z]]`. Use `get` or `get_mut` for bounds-checked access. Indexing invalid coordinates
+  panics in both debug and release builds.
 - Erosion treats out-of-bounds as background, so voxels touching the grid
-  boundary always erode.
+  boundary always erode. Closing can also remove boundary foreground because
+  dilation is clipped to the finite volume.
 - Mesh vertices sit on **grid corners**, not voxel centres: a single voxel
   produces a closed cube of 8 vertices and 12 triangles.
 
-## Roadmap
+## Tests and benchmarks
 
-`v0.1` covers dense grids, 6-connectivity morphology, and boundary-face meshing.
-Planned: marching cubes for smooth isosurfaces, 26-connectivity structuring
-elements, connected-component labelling, and distance transforms.
+```sh
+cargo test --locked
+cargo test --release --locked
+cargo bench --bench operations --locked
+```
+
+The benchmark reports timings for thresholding, morphology, component labeling
+and boundary extraction on a synthetic 64³ volume. No dependency is required.
+
+## Scope and roadmap
+
+This is a research and general-purpose processing library, **not a validated
+clinical tool**. Geometry models axis-aligned grids with positive spacing; it
+does not interpret DICOM orientation matrices, account for rotation, or guarantee
+that extreme floating-point coordinates distinguish every voxel corner. The
+mesh is blocky boundary-face geometry and is not guaranteed manifold when
+voxels meet at edges or corners. Planned: smooth isosurfaces (marching cubes),
+distance transforms, and richer spatial operations.
 
 ## License
 

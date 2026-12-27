@@ -5,6 +5,32 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.1] - 2026-12-27
+
+### Fixed
+
+- Check dimension products and all three coordinate bounds in release as well
+  as debug builds.
+- Reject invalid/non-finite physical geometry in checked mesh operations.
+- Check mesh vertex-index conversion and widen 1-based OBJ indices.
+
+### Added
+
+- Fallible grid creation and geometry setters, `VoxelError`, mutable voxel
+  access, raw-data access and metadata-preserving `map`.
+- Selectable 6-, 18-, and 26-connectivity for morphology.
+- Iterative connected-component labeling with counts and half-open bounds.
+- Checked foreground volume, mesh validation and surface area.
+- Streaming OBJ export plus regression tests, benchmarks and CI.
+
+### Changed
+
+- Avoid temporary heap vectors per exposed mesh face and unnecessary mask
+  cloning during morphology.
+- The default connectivity remains 6. Existing public methods remain available;
+  invalid indices and invalid geometry now fail explicitly.
+- The package retains zero dependencies, safe Rust and Rust 1.75.
+
 ## [0.1.0] - 2026-08-15
 
 Initial release.
@@ -24,4 +50,5 @@ Initial release.
 - `Mesh::to_obj` for Wavefront OBJ export and `Mesh::surface_area` for
   measurement in physical units.
 
+[0.1.1]: https://github.com/faizanali2k05/voxelops/compare/v0.1.0...main
 [0.1.0]: https://github.com/faizanali2k05/voxelops/releases/tag/v0.1.0
