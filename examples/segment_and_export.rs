@@ -8,12 +8,15 @@
 //!
 //! The result, `sphere.obj`, opens in Blender, MeshLab, or any OBJ viewer.
 
-use voxelops::VoxelGrid;
+use std::fs::File;
+use std::io::{BufWriter, Write};
+use voxelops::{Connectivity, VoxelGrid};
 
-fn main() -> std::io::Result<()> {
+fn main() -> Result<(), Box<dyn std::error::Error>> {
     // A 48^3 volume standing in for a scan, with 0.5 mm isotropic voxels.
     let dims = [48, 48, 48];
-    let mut volume = VoxelGrid::filled(dims, 0.0f32).with_spacing([0.5, 0.5, 0.5]);
+    let mut volume = VoxelGrid::try_filled(dims, 0.0f32)?
+        .try_with_spacing([0.5, 0.5, 0.5])?;
 
     // Paint a soft-edged sphere: intensity falls off with distance from centre.
     let centre = [23.5, 23.5, 23.5];
@@ -39,15 +42,20 @@ fn main() -> std::io::Result<()> {
     println!("after opening: {} voxels", cleaned.count());
 
     // Extract the boundary surface in physical (millimetre) coordinates.
-    let mesh = cleaned.to_mesh();
+    let components = cleaned.connected_components(Connectivity::Six);
+    println!("{} connected foreground components", components.components.len());
+    println!("{:.2} mm^3 foreground volume", cleaned.physical_volume()?);
+    let mesh = cleaned.try_to_mesh()?;
     println!(
         "mesh: {} vertices, {} triangles, {:.2} mm^2 surface area",
         mesh.vertices.len(),
         mesh.triangles.len(),
-        mesh.surface_area()
+        mesh.try_surface_area()?
     );
 
-    std::fs::write("sphere.obj", mesh.to_obj())?;
+    let mut writer = BufWriter::new(File::create("sphere.obj")?);
+    mesh.write_obj(&mut writer)?;
+    writer.flush()?;
     println!("wrote sphere.obj");
 
     Ok(())
